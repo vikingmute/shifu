@@ -1,5 +1,7 @@
 # shifu
 
+[![skills.sh](https://skills.sh/b/vikingmute/shifu)](https://skills.sh/vikingmute/shifu)
+
 An agent skill that decomposes complex tasks into self-contained specs for cheaper models to execute.
 
 The idea: use your most capable model for the part where intelligence compounds — understanding the full task, judging decomposition boundaries, writing unambiguous specs — and hand execution to cheaper models. The skill never implements anything itself. The spec is the product.
@@ -35,13 +37,28 @@ Works in any agent that supports [Agent Skills](https://skills.sh) format. The s
 
 ## How to use
 
-A typical run, start to finish:
+### Automated (Cursor, Codex, Claude Code, ...)
 
-1. Open your agent in the repo and run `/shifu add JWT authentication to this Express app`.
-2. Shifu reads the repo, understands conventions, and presents a decomposition table — sub-tasks with dependencies, execution strategy, and effort estimates. Confirm what you want specced.
-3. Specs land in `plans/` — one file each, plus an index with dependency order and status. Read them; they're meant to be reviewed.
-4. Hand a spec to any agent ("implement plans/001-*.md"), or let shifu run it: `/shifu execute 001`. It dispatches a cheaper model, reviews the diff against the spec, and reports back with a verdict. Merging stays up to you.
-5. Next session, run `/shifu reconcile` to clean up: verify what landed, refresh what drifted, unblock what got stuck.
+Most modern agents can spawn subagents. Shifu uses this to run the full plan-dispatch-review loop without leaving your session:
+
+1. `/shifu add JWT authentication to this Express app`
+2. Shifu reads the repo and presents a decomposition table. You confirm which sub-tasks to spec.
+3. `/shifu execute all --model gpt-5.4-mini` — shifu dispatches a cheap worker for each spec, reviews every diff against the plan, and reports a verdict per sub-task. Merging stays up to you.
+4. Next session: `/shifu reconcile` refreshes the backlog.
+
+You stay in one session. Shifu handles the planner-worker coordination automatically — picking the right subagent type for each strategy, passing the self-contained spec, and reviewing the output.
+
+### Manual (any agent, any environment)
+
+No subagent support? The specs are plain markdown — they work anywhere:
+
+1. `/shifu add JWT authentication to this Express app`
+2. Shifu reads the repo, presents the decomposition. You confirm.
+3. Specs land in `plans/` — one file each, plus an index with dependency order and status.
+4. Open a separate session with a cheaper model, paste or point it at `plans/001-*.md`. It has everything it needs: context, steps, verification commands, boundaries.
+5. Come back and run `/shifu reconcile` to verify what landed and retire completed work.
+
+The specs are designed to be copy-pasteable — all context inlined, no reference to the planner session.
 
 ## How it works
 
