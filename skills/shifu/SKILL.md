@@ -150,16 +150,12 @@ Worker runs in the current working directory. Use for:
 - Low-risk changes: config edits, documentation, simple code changes.
 - Tasks where isolation would add merge overhead without safety benefit.
 
-In Cursor: dispatch via `Task` with `subagent_type: "generalPurpose"`.
-
 ### worktree
 
 Worker runs in an isolated git worktree on a separate branch. Use for:
 - High-risk refactors that might break the build.
 - Exploratory parallel attempts ("try approach A and B, pick the better one").
 - Changes to shared infrastructure where a bad edit cascades.
-
-In Cursor: dispatch via `Task` with `subagent_type: "best-of-n-runner"`.
 
 ### explore
 
@@ -168,19 +164,40 @@ Read-only worker. Use for:
 - Code analysis, dependency mapping, architecture review.
 - Any sub-task that produces knowledge, not file changes.
 
-In Cursor: dispatch via `Task` with `subagent_type: "explore"` and `readonly: true`.
+### Environment Mapping
 
-### Graceful Degradation
+Strategies are semantic — shifu translates them to the host's subagent API at dispatch time. Detect the current environment and use the corresponding subagent type:
 
-If the host environment cannot spawn subagents, Shifu writes the specs to `plans/` and tells the user to feed each spec to a separate agent session manually. The specs are designed to be copy-pasteable.
+| Strategy | Cursor | Codex | Claude Code | No subagent support |
+|----------|--------|-------|-------------|---------------------|
+| direct | `generalPurpose` | `worker` | subagent | manual (copy spec) |
+| worktree | `best-of-n-runner` | `worker` (isolated branch) | subagent (worktree) | manual (copy spec) |
+| explore | `explore` (readonly: true) | `explorer` | read-only subagent | manual (copy spec) |
+
+If the host environment cannot spawn subagents, shifu writes the specs to `plans/` and tells the user to feed each spec to a separate agent session manually. The specs are designed to be copy-pasteable.
+
+### Model Selection
+
+When dispatching workers, shifu picks the cheapest available model by default — workers execute specs, they don't need to reason about architecture. The user can override with `--model`:
+
+```
+/shifu execute 001 --model gpt-5.4-mini
+/shifu execute all --model composer-2.5-fast
+```
+
+If no `--model` is specified, use this heuristic:
+1. Check what models the host environment offers.
+2. Pick the cheapest/fastest model for `direct` and `explore` strategies.
+3. For `worktree` (high-risk), consider using a mid-tier model for better judgment.
+4. If only one model is available, use it.
 
 ## Commands
 
 - `/shifu <description>` — full workflow: understand, decompose, spec. Present decomposition for confirmation before writing specs.
 - `/shifu quick <description>` — lightweight: skim analysis, coarse decomposition, essential specs.
 - `/shifu deep <description>` — exhaustive: thorough analysis, fine-grained decomposition, detailed specs with edge cases and rollback.
-- `/shifu execute <plan-id>` — dispatch a worker on one spec, review its output. Read the spec, choose the right execution strategy, dispatch, then review.
-- `/shifu execute all` — dispatch workers for all ready specs (status: `pending`, dependencies met) in dependency order. Sequential for `direct` strategy; parallel where independent.
+- `/shifu execute <plan-id> [--model <model>]` — dispatch a worker on one spec, review its output. Strategy is read from the spec; model defaults to cheapest available.
+- `/shifu execute all [--model <model>]` — dispatch workers for all ready specs (status: `pending`, dependencies met) in dependency order. Sequential for `direct` strategy; parallel where independent.
 - `/shifu review <plan-id>` — critique and tighten an existing spec. Check it against the template standards: is every step verifiable? Is context truly self-contained? Would a cold reader know exactly what to do?
 - `/shifu status` — show the current state of all plans: pending, in-progress, done, blocked, stale.
 - `/shifu reconcile` — process what happened since last session: verify done specs still hold, investigate blocked ones, refresh drifted specs (commit hash changed), retire completed work.

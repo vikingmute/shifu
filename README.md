@@ -21,14 +21,16 @@ Works in any agent that supports [Agent Skills](https://skills.sh) format. The s
 ## Usage
 
 ```
-/shifu <description>            analyze → decompose → spec
-/shifu quick <description>      lightweight: fewer sub-tasks, less analysis
-/shifu deep <description>       exhaustive: fine-grained decomposition
-/shifu execute <plan-id>        dispatch a worker, review its output
-/shifu execute all              dispatch all ready specs in dependency order
-/shifu review <plan-id>         critique and tighten an existing spec
-/shifu status                   show state of all plans
-/shifu reconcile                verify done, unblock stuck, retire completed
+/shifu <description>                        analyze → decompose → spec
+/shifu quick <description>                  lightweight: fewer sub-tasks, less analysis
+/shifu deep <description>                   exhaustive: fine-grained decomposition
+/shifu execute <plan-id>                    dispatch a worker, review its output
+/shifu execute <plan-id> --model <model>    use a specific model for the worker
+/shifu execute all                          dispatch all ready specs in dependency order
+/shifu execute all --model <model>          all specs, specific model
+/shifu review <plan-id>                     critique and tighten an existing spec
+/shifu status                               show state of all plans
+/shifu reconcile                            verify done, unblock stuck, retire completed
 ```
 
 ## How to use
@@ -62,6 +64,25 @@ A typical run, start to finish:
 Each spec stamps the git commit it was written against for drift detection.
 
 **Review.** After execution, shifu reviews the worker's output like a tech lead — re-runs done criteria, checks scope compliance, reads the diff. Verdict: approve, revise (max 2 rounds), or block and refine the spec.
+
+## Works across agent environments
+
+Shifu's execution strategies (direct / worktree / explore) are semantic — they automatically map to the right subagent API in each host:
+
+| Strategy | Cursor | Codex | Claude Code |
+|----------|--------|-------|-------------|
+| direct | `generalPurpose` | `worker` | subagent |
+| worktree | `best-of-n-runner` | `worker` (isolated) | subagent (worktree) |
+| explore | `explore` (readonly) | `explorer` | read-only subagent |
+
+You don't need to know the underlying API. To control cost, use `--model`:
+
+```
+/shifu execute 001 --model gpt-5.4-mini
+/shifu execute all --model composer-2.5-fast
+```
+
+No subagent support? Shifu outputs specs as plain markdown files — copy-paste them into any agent session.
 
 ## What makes it different from [improve](https://github.com/shadcn/improve)
 
